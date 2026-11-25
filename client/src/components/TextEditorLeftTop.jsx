@@ -1,123 +1,200 @@
-import * as prettier from "prettier/standalone";
-import * as babelParser from "prettier/plugins/babel";
-import * as estreePlugin from "prettier/plugins/estree";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Check,
+  Copy,
+  FileUp,
+  Play,
+  Sparkles,
+} from "lucide-react";
 import { useEditorContext } from "../hooks/useEditorContext";
-import { useRef, useState } from "react";
-import { Sun, Moon, FileUp } from "lucide-react";
 import { validateFile } from "../utils";
+
+async function formatJavaScript(source) {
+  const [prettier, babelParser, estreePlugin] = await Promise.all([
+    import("prettier/standalone"),
+    import("prettier/plugins/babel"),
+    import("prettier/plugins/estree"),
+  ]);
+  return prettier.format(source, {
+    parser: "babel",
+    semi: true,
+    singleQuote: true,
+    plugins: [babelParser, estreePlugin],
+  });
+}
 
 const TextEditorLeftTop = () => {
   const {
     code,
     setCode,
     setLoading,
-    setTransform,
     setOutput,
-    transform,
-    dark,
+    setOutputStatus,
     loading,
-    setDark,
+    fileName,
+    setFileName,
+    setLastRunMs,
   } = useEditorContext();
-
-  const [file, setFile] = useState(null);
-  const btnRef = useRef();
+  const [copied, setCopied] = useState(false);
+  const btnRef = useRef(null);
+  const shortcut = /Mac|iPhone|iPad/.test(navigator.platform)
+    ? "⌘ ↵"
+    : "Ctrl ↵";
 
   async function handleFormatCode() {
     try {
-      const formatted = await prettier.format(code, {
-        parser: "babel",
-        semi: true,
-        singleQuote: true,
-        plugins: [babelParser, estreePlugin],
-      });
-      localStorage.setItem("code", code);
+      const formatted = await formatJavaScript(code);
+      localStorage.setItem("code", formatted);
       setCode(formatted);
     } catch (error) {
-      console.error("Formatting failed:", error);
+      setOutputStatus("error");
+      setOutput(`Unable to format code: ${error.message}`);
     }
   }
 
-  async function handleFile(e) {
-    const file = e.target.files[0];
-    if (!file) return;
-    const isJs = validateFile(file);
-    if (!isJs) {
-      return alert("Only .js files allowed");
-    } else {
-      setFile(file);
-      const fileContent = await file.text();
-      setCode(fileContent);
+  async function handleCopyCode() {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+    } catch (error) {
+      setOutputStatus("error");
+      setOutput(`Unable to copy code: ${error.message}`);
     }
   }
 
-  async function handleCompile() {
-    if (!code) {
+  async function handleFile(event) {
+    const selectedFile = event.target.files?.[0];
+    if (!selectedFile) return;
+    if (!validateFile(selectedFile)) {
+      window.alert("Only .js files allowed");
+      event.target.value = "";
       return;
     }
-    try {
-      setLoading(true);
-      await handleFormatCode();
-      setTransform(!transform);
-      setOutput("");
-
-      let requestBody = code;
-
-      if (file) {
-        requestBody = await file.text();
-      }
-      const response = await fetch(`${import.meta.env.VITE_BACKEND_URL}`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "text/plain",
-        },
-        body: requestBody,
-      });
-
-      const json = await response.json();
-      setOutput(json.message);
-      setLoading(false);
-    } catch (error) {
-      setLoading(false);
-      console.log(error);
-    }
+    setFileName(selectedFile.name);
+    setCode(await selectedFile.text());
   }
+
+  const handleCompile = useCallback(async () => {
+    if (!code || loading) return;
+
+    setLoading(true);
+    setOutput("");
+    setOutputStatus("output");
+    setLastRunMs(null);
+    let requestStartedAt = null;
+    try {
+      const formatted = await formatJavaScript(code);
+      setCode(formatted);
+      localStorage.setItem("code", formatted);
+      requestStartedAt = performance.now();
+      const response = await fetch(import.meta.env.VITE_BACKEND_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain" },
+        body: formatted,
+      });
+      if (!response.ok) {
+        throw new Error(`Request failed (${response.status})`);
+      }
+      const json = await response.json();
+      if (
+        !json ||
+        !["ok", "error"].includes(json.status) ||
+        typeof json.message !== "string"
+      ) {
+        throw new Error("Compiler returned an invalid response.");
+      }
+
+      setOutputStatus(json.status === "error" ? "error" : "output");
+      setOutput(json.message);
+    } catch (error) {
+      setOutputStatus("error");
+      setOutput(`Unable to run code: ${error.message}`);
+    } finally {
+      if (requestStartedAt !== null) {
+        setLastRunMs(Math.round(performance.now() - requestStartedAt));
+      }
+      setLoading(false);
+    }
+  }, [
+    code,
+    loading,
+    setCode,
+    setLastRunMs,
+    setLoading,
+    setOutput,
+    setOutputStatus,
+  ]);
+
+  useEffect(() => {
+    function handleShortcut(event) {
+      if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault();
+        handleCompile();
+      }
+    }
+
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, [handleCompile]);
+
+  useEffect(() => {
+    if (!copied) return undefined;
+    const timeout = window.setTimeout(() => setCopied(false), 1500);
+    return () => window.clearTimeout(timeout);
+  }, [copied]);
+
   return (
-    <div className="header">
-      <h3>Index.js</h3>
-      <div className="buttons">
-        {file?.name}
+    <div className="pane-header">
+      <div className="file-tab">
+        <span className="file-type">JS</span>
+        <span className="file-name max-w-40 truncate">{fileName}</span>
+      </div>
+      <div className="pane-actions">
+        <input
+          type="file"
+          accept=".js,text/javascript"
+          className="hidden"
+          onChange={handleFile}
+          ref={btnRef}
+        />
         <button
-          className="file-cta"
-          onClick={() => {
-            btnRef.current?.click();
-          }}
+          className="tool-button"
+          onClick={handleFormatCode}
+          title="Format code"
+          aria-label="Format code"
         >
-          <abbr title="Upload File">
-            <FileUp id="file-upload" />
-            <input
-              type="file"
-              className="file-input"
-              onChange={handleFile}
-              ref={btnRef}
-            />
-          </abbr>
-        </button>
-        <button className="theme" onClick={() => setDark(!dark)}>
-          {dark ? <Sun /> : <Moon />}
+          <Sparkles size={15} />
         </button>
         <button
-          className="resp-output"
-          onClick={() => setTransform(!transform)}
+          className="tool-button hidden sm:inline-flex"
+          onClick={handleCopyCode}
+          title={copied ? "Copied" : "Copy code"}
+          aria-label="Copy code"
         >
-          Output
+          {copied ? <Check size={15} /> : <Copy size={15} />}
         </button>
         <button
-          className={code ? "run" : "run disabled"}
+          className="tool-button"
+          onClick={() => btnRef.current?.click()}
+          title="Upload a JavaScript file"
+          aria-label="Upload a JavaScript file"
+        >
+          <FileUp size={15} />
+        </button>
+        <button
+          className="btn-run"
           type="button"
           onClick={handleCompile}
           disabled={!code || loading}
+          title={`Run code (${shortcut})`}
         >
-          {loading ? "⌛" : "Run"}
+          {loading ? (
+            <span className="run-spinner" />
+          ) : (
+            <Play size={13} fill="currentColor" />
+          )}
+          <span>{loading ? "Running" : "Run"}</span>
+          {!loading && <kbd>{shortcut}</kbd>}
         </button>
       </div>
     </div>

@@ -5,7 +5,46 @@
     <!-- <link rel="icon" type="image/svg+xml" href="/vite.svg" /> -->
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Droidtech JS Compiler</title>
+    <meta
+      name="description"
+      content="Write, format, and run JavaScript in a clean, responsive online playground."
+    />
+    <meta name="theme-color" content="#f5f7fb" />
+    <script>
+      (() => {
+        const root = document.documentElement;
+        const savedMode = localStorage.getItem("theme");
+        const dark = savedMode
+          ? savedMode === "dark"
+          : window.matchMedia("(prefers-color-scheme: dark)").matches;
+        const mode = dark ? "dark" : "light";
+        const validThemes = dark
+          ? ["one-dark", "github-dark", "dracula", "nord", "tokyo-night"]
+          : ["warm-paper", "github-light", "solarized-light"];
+        const savedEditorTheme = localStorage.getItem(`editorTheme.${mode}`);
+        const editorTheme = validThemes.includes(savedEditorTheme)
+          ? savedEditorTheme
+          : validThemes[0];
+        const shellColors = {
+          "warm-paper": "#e1ded4",
+          "github-light": "#e5e7e5",
+          "solarized-light": "#e4deca",
+          "one-dark": "#21252b",
+          "github-dark": "#0d1117",
+          dracula: "#21222c",
+          nord: "#272d38",
+          "tokyo-night": "#14151f",
+        };
+        const shellColor = shellColors[editorTheme];
+
+        root.classList.toggle("dark", dark);
+        root.dataset.editorTheme = editorTheme;
+        root.style.colorScheme = mode;
+        root.style.backgroundColor = shellColor;
+        document.querySelector('meta[name="theme-color"]').content = shellColor;
+      })();
+    </script>
+    <title>Code Playground | JavaScript Compiler</title>
   </head>
   <body>
     <div id="root"></div>

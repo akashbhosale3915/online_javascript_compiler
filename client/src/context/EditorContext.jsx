@@ -13,6 +13,7 @@ function getSavedEditorTheme(mode) {
 export default function EditorContextProvider({ children }) {
   const [code, setCode] = useState(() => localStorage.getItem("code") ?? "");
   const [output, setOutput] = useState("");
+  const [completedRun, setCompletedRun] = useState(null);
   const [outputStatus, setOutputStatus] = useState("output");
   const [loading, setLoading] = useState(false);
   const [dark, setDark] = useState(() => {
@@ -72,6 +73,8 @@ export default function EditorContextProvider({ children }) {
     setCode,
     output,
     setOutput,
+    completedRun,
+    setCompletedRun,
     outputStatus,
     setOutputStatus,
     loading,

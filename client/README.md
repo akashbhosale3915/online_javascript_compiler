@@ -17,3 +17,7 @@ Set `VITE_BACKEND_URL` in `client/.env` to the URL of the compiler API before ru
 npm run lint
 npm run build
 ```
+
+## Share a run with an MCP client
+
+See [the debug run service](../server/debug-runs/README.md) for the optional local PostgreSQL and MCP setup.

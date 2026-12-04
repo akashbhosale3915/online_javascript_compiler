@@ -34,6 +34,7 @@ const TextEditorLeftTop = () => {
     fileName,
     setFileName,
     setLastRunMs,
+    setCompletedRun,
   } = useEditorContext();
   const [copied, setCopied] = useState(false);
   const btnRef = useRef(null);
@@ -79,6 +80,7 @@ const TextEditorLeftTop = () => {
 
     setLoading(true);
     setOutput("");
+    setCompletedRun(null);
     setOutputStatus("output");
     setLastRunMs(null);
     let requestStartedAt = null;
@@ -106,6 +108,7 @@ const TextEditorLeftTop = () => {
 
       setOutputStatus(json.status === "error" ? "error" : "output");
       setOutput(json.message);
+      setCompletedRun({ source: formatted, status: json.status, message: json.message });
     } catch (error) {
       setOutputStatus("error");
       setOutput(`Unable to run code: ${error.message}`);
@@ -119,6 +122,7 @@ const TextEditorLeftTop = () => {
     code,
     loading,
     setCode,
+    setCompletedRun,
     setLastRunMs,
     setLoading,
     setOutput,

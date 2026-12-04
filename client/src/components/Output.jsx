@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 import { Check, Copy, Trash2 } from "lucide-react";
+import ShareRun from "./ShareRun";
 import { useEditorContext } from "../hooks/useEditorContext";
 
 const Output = () => {
   const {
     setOutput,
+    completedRun,
+    setCompletedRun,
     outputStatus,
     setOutputStatus,
     loading,
@@ -66,6 +69,7 @@ const Output = () => {
             className="tool-button clear-button"
             onClick={() => {
               setOutput("");
+              setCompletedRun(null);
               setOutputStatus("output");
             }}
             disabled={loading}
@@ -77,6 +81,7 @@ const Output = () => {
           </button>
         </div>
       </div>
+      {completedRun && <ShareRun />}
       <div
         className={`console-body ${output ? "has-output" : ""}`}
         aria-live="polite"
